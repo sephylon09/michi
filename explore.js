@@ -107,7 +107,7 @@ function fieldMatches(){
 }
 function fieldTopics(){
   return `<input type="search" id="fieldSearch" maxlength="80" autocomplete="off" aria-label="Search topics or vocabulary"
-    placeholder="Find a topic or word in ${course.name} or English" value="${esc(fieldQuery)}">
+    placeholder="Find a topic or word" title="Search in ${course.name} or English" value="${esc(fieldQuery)}">
     <div id="fieldMatches">${fieldMatches()}</div>`;
 }
 function topicTiles(){

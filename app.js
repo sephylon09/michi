@@ -220,7 +220,7 @@ function progress(){
 }
 function notebook(){
   return `<div class="pageTitle"><button class="flat" data-do="practice">${icon('back',17)} Practice</button><h1>Study cards</h1>
-    <input id="find" type="search" placeholder="Search ${course.name}, pronunciation or English" aria-label="Search study cards"></div>
+    <input id="find" type="search" placeholder="Search study cards" title="Search ${course.name}, pronunciation or English" aria-label="Search study cards"></div>
     <section class="panel shelf">
     ${[...profile.seen].reverse().map(id=>{
       const [native,meaning,guide]=cards[id].item;
