@@ -70,6 +70,7 @@ function setCourse(code){
       return id;
     });
   });
+  buildFieldbook(code);
   practiceMode='mixed';source='all';
   save();
 }
@@ -85,7 +86,7 @@ const titleCase = str=>str[0].toUpperCase()+str.slice(1);
 const soundButton=(id,slow=false)=>`<button class="listen${slow?' slow':''}" data-do="say" data-id="${id}" data-slow="${+slow}" aria-label="${slow?'Play slowly':'Hear pronunciation'}">${icon('sound',slow?18:23)}${slow?'Slow':''}</button>`;
 const minutes=lesson=>Math.max(2,Math.ceil(lesson.items.length*.55));
 const levelBtn=()=>`<button class="levelBtn" data-do="levels" aria-haspopup="dialog">${icon('level',17)} ${levels[profile.level]} ${icon('down',16)}</button>`;
-const navs = [['learn','book'],['practice','cards'],['progress','chart']];
+const navs = [['learn','book'],['explore','mark'],['practice','cards'],['progress','chart']];
 function header(){
   return `<header><div class="wrap head">
     <button class="brand" data-do="learn"><img src="michi.svg" alt="" width="45" height="43">Michi</button>
@@ -179,18 +180,18 @@ function home(){
   <div class="homeGrid"><section class="path">
     <div class="sectionTitle"><h2>Learning path</h2><div class="counter">${bar(done,6)}${done} / 6 complete</div></div>
     <ol>${course.levels[level].map((lesson,i)=>pathRow(lesson,level*6+i,n===level*6+i && (done<6||!!profile.runs[n]))).join('')}</ol>
-  </section><aside>${welcomeQuiz()}${goalPanel()}</aside></div>`;
+  </section><aside>${reviewPanel()}${welcomeQuiz()}${goalPanel()}</aside></div>`;
 }
 
 function picker(choices,selected,action){
   return `<div class="tags">${choices.map(([val,label])=>`<button data-do="${action}" data-id="${val}" aria-pressed="${selected===val}">${label}</button>`).join('')}</div>`;
 }
-const reviewPool=()=>source==='missed'?profile.missed:profile.seen;
+const reviewPool=()=>source==='due'?Recall.due(profile):source==='missed'?profile.missed:profile.seen;
 function practice(){
   const run=profile.runs.review;
   const count=profile.seen.length, pool=reviewPool().length;
   return `<div class="pageTitle"><h1>Practice</h1><p>Review your ${course.name} across all six levels.</p></div>
-  <div class="homeGrid practice">
+  ${conversations()}<div class="homeGrid practice">
   <section class="panel config">
     ${run?`<h2>Quiz in progress</h2><p>Question ${run.index+1} of ${run.questions.length} · ${run.hits} correct</p>
     ${bar(run.index,run.questions.length)}
@@ -198,13 +199,13 @@ function practice(){
     !count?`<img class="emptyArt" src="fox.png" alt=""><h2>Your first review</h2><p>Study a few cards to build a personal quiz. Each new card joins your review pool as you learn.</p>
     <button class="primary" data-do="open" data-id="${pickNext()}">${profile.runs[pickNext()]?'Resume':'Start'} lesson ${icon('arrow')}</button>`:
     `<h2>Build a quiz</h2>
-    <h3>Cards</h3>${picker([['all',`All studied (${count})`],['missed',`Mistakes (${profile.missed.length})`]],source,'source')}
+    <h3>Cards</h3>${picker([['all',`All studied (${count})`],['due',`Due now (${Recall.due(profile).length})`],['missed',`Mistakes (${profile.missed.length})`]],source,'source')}
     <h3>Question type</h3>${picker([['mixed','Mixed'],['choice','Multiple choice'],['listen','Listening'],['type','Typing']],practiceMode,'mode')}
     <h3>Questions</h3>${picker([5,10,20].map(n=>[n,n]),lengthChoice,'length')}
-    <p>${pool?`${plural(Math.min(pool,lengthChoice),'card')} drawn at random. You can pause at any time.`:'No mistakes to review yet.'}</p>
+    <p>${pool?`${plural(Math.min(pool,lengthChoice),'card')} drawn at random. You can pause at any time.`:source==='due'?'No cards are due today.':'No mistakes to review yet.'}</p>
     <button class="primary purple" data-do="review" ${pool?'':'disabled'}>${icon('shuffle')} Start quiz</button>`}
   </section>
-  <aside>${count?`<section class="panel recap"><h2>Study cards</h2><p>Revisit the sounds, words and phrases you’ve learned.</p><button class="flat" data-do="notebook">See all ${count} cards ${icon('arrow',18)}</button></section>`:''}${goalPanel()}</aside>
+  <aside>${reviewPanel()}${count?`<section class="panel recap"><h2>Study cards</h2><p>Revisit the sounds, words and phrases you’ve learned.</p><button class="flat" data-do="notebook">See all ${count} cards ${icon('arrow',18)}</button></section>`:''}${goalPanel()}</aside>
   </div>`;
 }
 function progress(){
@@ -212,6 +213,7 @@ function progress(){
   const metrics=[[finished+' / 36','Lessons complete'],[profile.seen.length,'Cards studied'],[profile.attempts?Math.round(profile.hits/profile.attempts*100)+'%':'—','Quiz accuracy']];
   return `<div class="pageTitle"><h1>Your progress</h1><p>${course.name} · Saved in this browser</p></div>
     <div class="summary">${metrics.map(([n,label])=>`<div class="panel"><b>${n}</b><span>${label}</span></div>`).join('')}</div>
+    ${fieldProgress()}
     <div class="homeGrid progress"><section class="panel levels"><h2>Course progress</h2>
     ${levels.map((level,i)=>`<button class="levelRow" data-do="level" data-id="${i}"><strong>${level}</strong>${bar(countDone(i),6)}<span>${countDone(i)} / 6</span>${icon('next',18)}</button>`).join('')}
     </section><aside>${goalPanel()}${welcomeQuiz()}</aside></div>`;
@@ -222,11 +224,11 @@ function notebook(){
     <section class="panel shelf">
     ${[...profile.seen].reverse().map(id=>{
       const [native,meaning,guide]=cards[id].item;
-      return `<div class="entry" data-search="${esc([native,meaning,guide].join(' ').toLowerCase())}"><div><b lang="${course.locale}">${esc(native)}</b> <span>${esc(guide)}</span><p>${esc(meaning)}</p></div>${soundButton(id)}</div>`;
+      return `<div class="entry" data-search="${esc([native,meaning,guide].join(' ').toLowerCase())}"><div><b lang="${course.locale}">${esc(native)}</b> <span>${esc(guide)}</span><p>${esc(meaning)}</p><span class="recallTag">${Recall.label(profile,id)}</span></div>${soundButton(id)}</div>`;
     }).join('')}<p id="nothing" hidden>No matching cards.</p></section>`;
 }
 function render(scroll=false){
-  const content={learn:home,progress,practice,notebook};
+  const content={learn:home,progress,practice,notebook,explore:explorePage};
   app.innerHTML=active?study():`${header()}<main class="wrap">${content[page]()}</main>`;
   if(scroll) window.scrollTo(0,0);
 }
@@ -238,7 +240,8 @@ function settings(){
   popup('Settings',`<h3>Daily goal</h3>${goalChoices()}
     <h3>Pronunciation speed</h3>${picker([[.68,'Slow'],[.88,'Normal'],[1.08,'Fast']],data.rate,'speed')}
     <h3>Play each new study card</h3>${picker([[true,'On'],[false,'Off']],data.auto,'auto')}
-    <p>Audio uses the ${course.name} voices available on your device. Your progress and settings stay in this browser.</p>
+    <p>Audio uses the ${course.name} voices available on your device.</p>
+    ${transferOptions()}
     <button class="primary wide" data-do="close">Done</button>`);
 }
 const goalChoices=()=>picker([5,10,15,20].map(n=>[n,n+' cards']),data.goal,'amount');
@@ -265,7 +268,7 @@ function voice(){
 function speak(id,slow=false){
   const [word,,reading,sound]=cards[id].item;
   const v=voice();
-  const fallback=()=>notify(`Audio unavailable. Read “${reading}” or enable a ${course.name} voice on your device.`);
+  const fallback=()=>notify(`Audio unavailable. ${reading?'Read “'+reading+'” or enable':'Enable'} a ${course.name} voice on your device.`);
   if(!synthesis || !window.SpeechSynthesisUtterance || (!v && synthesis.getVoices().length)) return fallback();
   synthesis.cancel();
   const u=new SpeechSynthesisUtterance(sound||word);
@@ -291,7 +294,7 @@ function questions(ids,mode='mixed'){
     if(kind==='listen' && mode!=='listen' && !voice()) kind='reverse';
     const local=lessons[n].ids.filter(other=>profile.seen.includes(other));
     const others=shuffle(local).concat(shuffle(profile.seen));
-    const sameSound = other=>other[2]===item[2] || (other[3]||other[0])===(item[3]||item[0]);
+    const sameSound = other=>(item[2] && other[2]===item[2]) || (other[3]||other[0])===(item[3]||item[0]);
     const choices=[id];
     for(const other of others){
       if(choices.length===4) break;
@@ -307,7 +310,7 @@ function questions(ids,mode='mixed'){
 }
 function begin(key,run){
   origin=page;
-  if(key!=='review') profile.current[profile.level]=key;
+  if(Number.isInteger(key)) profile.current[profile.level]=key;
   active=profile.runs[key]??={key,...run,hits:0,index:0,wrong:[]};
   save();render(true);
   if(data.auto && !active.questions) speak(lessons[key].ids[active.pos]);
@@ -414,6 +417,7 @@ function inputPanel(q){
   const code=data.lang;
   const item=cards[q.id].item;
   const tips={ja:'Use Japanese or romaji.',ko:'Use Hangul or romanized Korean.',zh:cards[q.id].n===0?'Use Chinese or pinyin with tone marks or numbers (1–5).':'Use Chinese or pinyin. You can type v for ü.'};
+  if(!item[2] && tips[code]) tips[code]='Use the original script or the keys below.';
   const chars=typing.keys(code,item);
   if(tips[code]){
     if(!q.keys){
@@ -424,8 +428,9 @@ function inputPanel(q){
     chars.push(...q.keys);
   }
   return `<form id="answerForm">
-    <input id="answer" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="250" aria-label="Your answer" placeholder="Type your answer" value="${esc(active.draft||'')}">
-    <div class="keys">${chars.map(char=>`<button type="button" data-do="key" data-id="${esc(char)}">${esc(char)}</button>`).join('')}</div>
+    <input id="answer" lang="${course.locale}" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="250" aria-label="Your answer" placeholder="Type your answer" value="${esc(active.draft||'')}">
+    <div class="keys">${chars.map(char=>`<button type="button" data-do="key" data-id="${esc(char)}">${esc(char)}</button>`).join('')}
+      <button type="button" class="erase" data-do="erase" aria-label="Backspace">⌫</button></div>
     <small>${tips[code]||'Include accents. Punctuation and capitalization are optional.'}</small>
     <button class="primary wide" type="submit">Check answer ${icon('arrow')}</button>
   </form>`;
@@ -443,18 +448,19 @@ function question(q){
     const state=!fb?'':id===q.id?'right':fb.id===id?'wrong':'dim';
     return `<button class="choice ${state}" ${fb?'disabled':''} data-do="choose" data-id="${id}" lang="${reverse?'en':course.locale}">${esc(label)} ${['right','wrong'].includes(state)?icon(state==='right'?'check':'x',18):''}</button>`;
   }).join('');
-  const answer=type?(fb?`<p class="submitted">Your answer · ${esc(fb.typed||'Skipped')}</p>`:inputPanel(q)):`<div class="choices">${optionList}</div>`;
+  const longOptions=q.options.some(id=>cards[id].item[reverse?1:0].length>12);
+  const answer=type?(fb?`<p class="submitted">Your answer · ${esc(fb.typed||'Skipped')}</p>`:inputPanel(q)):`<div class="choices${longOptions?' longOptions':''}">${optionList}</div>`;
   return `<section class="panel quiz">
     ${active.key!=='review' && active.key!==cards[q.id].n?'<div class="label">Earlier lesson</div>':''}
     <h2>${cue}</h2>
     ${listening?`<div class="sounds">${soundButton(q.id)}${soundButton(q.id,true)}</div>
-      ${q.hint||fb?`<p>${esc(meaning)} · ${esc(reading)}</p>`:`<button class="flat" data-do="hint">Show written clue</button>`}`:
+      ${q.hint||fb?`<p>${esc(meaning)}${reading?' · '+esc(reading):''}</p>`:`<button class="flat" data-do="hint">Show written clue</button>`}`:
     `<div class="prompt" lang="${reverse?course.locale:'en'}">${esc(prompt)} ${reverse?soundButton(q.id):''}</div>`}
     ${answer}
   </section>
   ${fb?`<section class="feedback ${fb.correct?'good':'bad'}" role="status">
     <div><strong>${fb.correct?fb.reading?'Correct reading!':'Correct!':'Keep practicing'}</strong>
-    <div><b lang="${course.locale}">${esc(word)}</b> · ${esc(reading)} · ${esc(meaning)}</div></div>${soundButton(q.id)}
+    <div><b lang="${course.locale}">${esc(word)}</b>${reading?' · '+esc(reading):''} · ${esc(meaning)}</div></div>${soundButton(q.id)}
     </section><button class="primary wide" data-do="continue">${active.index+1===active.questions.length?'See results':'Continue'} ${icon('arrow')}</button>`:
     `<div class="between"><button class="flat" data-do="skip">Show answer</button>${active.key==='review'?'<button class="flat" data-do="end">End quiz</button>':''}</div>`}`;
 }
@@ -465,6 +471,7 @@ function grade(id,typed){
   const correct=verdict!=='incorrect';
   active.feedback={correct,reading:verdict==='reading',id,typed};
   delete active.draft;
+  Recall.record(profile,q.id,correct,!!q.hint);
   profile.attempts++;
   if(correct){
     profile.hits++;active.hits++;
@@ -479,7 +486,8 @@ function grade(id,typed){
 }
 function finish(){
   const {key,hits,index}=active;
-  if(key!=='review') profile.done[key]={hits,total:index};
+  if(Number.isInteger(key)) profile.done[key]={hits,total:index};
+  else if(key!=='review') (profile.wordDone??={})[key]={hits,total:index};
   delete profile.runs[key];
   active.result=true;
   save();render(true);
@@ -492,16 +500,24 @@ function summary(){
     <img src="fox.png" alt="" width="115" height="115">
     <h1>${title}</h1><p>${index?`You got <b>${hits} of ${index}</b> correct.`:'No questions answered yet.'} ${wrong.length?'Review the cards below.':index?'Great work!':''}</p>
     <div class="actions">${wrong.length?`<button class="flat" data-do="retry">${icon('refresh',17)} Retry missed</button>`:''}
-    <button class="primary" data-do="pause">${review?'Done':'Back to path'} ${icon('arrow')}</button></div>
+    <button class="primary" data-do="pause">${review?'Done':Number.isInteger(key)?'Back to path':'Back to Explore'} ${icon('arrow')}</button></div>
     ${wrong.map(id=>`<div class="entry"><div><b>${esc(cards[id].item[0])}</b> · ${esc(cards[id].item[2])}<p>${esc(cards[id].item[1])}</p></div>${soundButton(id)}</div>`).join('')}
   </section>`;
 }
 
 function action(name,id,btn){
   if(name!=='say') synthesis?.cancel();
-  if(modal.open && !['speed','auto','amount'].includes(name)) modal.close();
+  if(modal.open && !['speed','auto','amount','voiceLine','reply'].includes(name)) modal.close();
+  if(name==='explore'||name.startsWith('field')) return fieldAction(name,id);
   switch(name){
-    case 'close': return;
+    case 'scene': case 'reply': case 'voiceLine': case 'sceneDone': return sceneAction(name,+id);
+    case 'close': transferPending=transferUndo=null; render(); return;
+    case 'saveProgress': return saveProgressFile();
+    case 'loadProgress': {
+      const file=document.getElementById('progressFile');file.value='';file.click();return;
+    }
+    case 'mergeProgress':return applyProgress();
+    case 'undoProgress':return applyProgress(true);
     case 'learn': case 'practice': case 'progress': case 'notebook':
       page=name;render(true);return;
     case 'languages':return chooseLanguage();
@@ -519,6 +535,7 @@ function action(name,id,btn){
     case 'length':lengthChoice=+id;render();return;
     case 'source':source=id;render();return;
     case 'review':return startReview(reviewPool(),practiceMode,lengthChoice);
+    case 'due':return startReview(Recall.due(profile).slice(0,10),'mixed',10);
     case 'quick':return startReview();
     case 'open':return begin(+id,{pos:0});
     case 'say':return speak(id,btn.dataset.slow==='1');
@@ -545,10 +562,17 @@ function action(name,id,btn){
       return;
     }
     case 'hint':active.questions[active.index].hint=true;save();render();return;
-    case 'key':{
+    case 'erase':case 'key':{
       const input=document.getElementById('answer');
-      input.setRangeText(id,input.selectionStart,input.selectionEnd,'end');
-      input.focus();active.draft=input.value;save();return;
+      let start=input.selectionStart,end=input.selectionEnd;
+      if(name==='erase'){
+        id='';
+        if(start===end&&start)start-=[...input.value.slice(0,start)].at(-1).length;
+      }
+      if(input.value.length-(end-start)+id.length>250)return;
+      input.setRangeText(id,start,end,'end');
+      if(!window.matchMedia?.('(pointer: coarse)').matches)input.focus();
+      active.draft=input.value;save();return;
     }
   }
   if(btn?.parentElement.classList.contains('tags')){
@@ -570,8 +594,12 @@ document.addEventListener('submit',event=>{
   if(!input.value.trim()){ input.focus();notify('Type your answer first.');return; }
   grade(null,input.value.trim());
 });
+document.addEventListener('change',event=>{
+  if(event.target.id==='progressFile')previewProgress(event.target.files[0]);
+});
 document.addEventListener('input',event=>{
   const input=event.target;
+  if(input.id==='fieldSearch')return updateFieldSearch(input.value);
   if(input.id==='answer'){active.draft=input.value;save();}
   if(input.id==='find'){
     let found=false;

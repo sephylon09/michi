@@ -7,23 +7,38 @@
   <meta name="description" content="Learn Japanese, Korean, Mandarin, Spanish, French and Italian at your own pace. Study sounds, practice typing and review what you’ve learned with Michi.">
   <title>Michi · Learn languages</title>
   <link rel="icon" href="michi.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="style.css?v=2">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900;1000&amp;display=swap" media="print" onload="this.media='all'">
-  <script>window.courses = {};</script>
-  <script defer src="course-ja.js"></script>
-  <script defer src="course-ko.js"></script>
-  <script defer src="course-zh.js"></script>
-  <script defer src="course-es.js"></script>
-  <script defer src="course-fr.js"></script>
-  <script defer src="course-it.js"></script>
-  <script defer src="typing.js"></script>
-  <script defer src="icons.js"></script>
-  <script defer src="app.js?v=2"></script>
+  <link rel="stylesheet" href="style.css?v=20261227-5">
+  <script>
+    window.courses = {};
+    if (window.location?.hostname === 'sephylon09.github.io') {
+      const font = document.createElement('link');
+      font.rel = 'stylesheet';
+      font.href = 'https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900;1000&display=swap';
+      document.head.appendChild(font);
+    }
+  </script>
+  <script defer src="course-ja.js?v=20261227-5"></script>
+  <script defer src="course-ko.js?v=20261227-5"></script>
+  <script defer src="course-zh.js?v=20261227-5"></script>
+  <script defer src="course-es.js?v=20261227-5"></script>
+  <script defer src="course-fr.js?v=20261227-5"></script>
+  <script defer src="course-it.js?v=20261227-5"></script>
+  <script defer src="typing.js?v=20261227-5"></script>
+  <script defer src="icons.js?v=20261227-5"></script>
+  <link rel="stylesheet" href="recall.css?v=20261227-5">
+  <script defer src="recall.js?v=20261227-5"></script>
+  <script defer src="scenes.js?v=20261227-5"></script>
+  <link rel="stylesheet" href="explore.css?v=20261227-5">
+  <link rel="stylesheet" href="phone.css?v=20261227-5">
+  <script defer src="words.js?v=20261227-5"></script>
+  <script defer src="expeditions.js?v=20261227-5"></script>
+  <script defer src="explore.js?v=20261227-5"></script>
+  <script defer src="transfer.js?v=20261227-5"></script>
+  <script defer src="app.js?v=20261227-5"></script>
 </head>
 <body>
   <div id="app"></div>
+  <input type="file" id="progressFile" accept=".json,application/json" hidden>
   <dialog aria-labelledby="modal-heading" id="modal"></dialog>
   <div role="status" id="toast"></div>
   <noscript>Please turn on JavaScript to study with Michi.</noscript>
