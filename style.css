@@ -281,14 +281,14 @@ form small{display:block;font-size:14px;color:var(--muted);margin-bottom:19px}
 }
 @media(max-width:640px){
   .hero{align-items:flex-start;min-height:320px;border-radius:21px}
-  .intro{padding:23px 22px 120px;max-width:100%}
+  .intro{padding:23px 22px 146px;max-width:100%}
   .intro h1,.intro h1.long{font-size:clamp(28px,7.6vw,35px);margin:14px 0 6px}
   .intro p{font-size:15px;max-width:315px}
   .levelBtn{padding:8px 11px;font-size:13px}
   .lessonInfo{font-size:13px}
-  .hero:after,.lang-fr:after{background:linear-gradient(180deg,#dff7fa 0%,#dff7fa 36%,#dff7fac4 49%,transparent 71%),linear-gradient(110deg,#dff7facc,transparent 65%)}
-  .hero .scenery{top:auto;bottom:-1px;height:54%;background-size:137% 508%;background-position:94% var(--row)}
-  .lang-ja .scenery{background-size:cover;background-position:85% 65%;height:58%}
+  .hero:after,.lang-fr:after{background:linear-gradient(125deg,#dff7facc 20%,transparent 72%)}
+  .hero .scenery{top:auto;bottom:-1px;height:181px;mask-image:linear-gradient(transparent,#000 34%);background-size:137% 508%;background-position:74% var(--row)}
+  .lang-ja .scenery{background-size:cover;background-position:78% 48%;height:188px}
   .intro .actions{margin-top:16px;gap:12px}
   .intro .primary{font-size:15px;min-height:44px;padding:12px 17px;gap:10px;border-radius:12px}
   .time{font-size:13px;gap:5px}
@@ -355,6 +355,8 @@ form small{display:block;font-size:14px;color:var(--muted);margin-bottom:19px}
   .tools{gap:8px}
   .streak{display:none}
   .intro{padding-inline:16px}
+  .lessonInfo{gap:6px;font-size:12px}
+  .levelBtn{padding-inline:8px;gap:5px}
   .counter .track{display:none}
   .meta{font-size:11px}
   .description strong{font-size:14px}

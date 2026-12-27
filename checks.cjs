@@ -9,7 +9,7 @@ const vm = require('node:vm');
 const read = file => fs.readFileSync(path.join(__dirname, file), 'utf8');
 const scripts = [...read('index.html').matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
   .map(([,attrs,body]) => {
-    const file = /src=["']([^"']+)["']/.exec(attrs)?.[1];
+    const file = /src=["']([^"']+)["']/.exec(attrs)?.[1]?.split('?')[0];
     return new vm.Script(file ? read(file) : body, {filename:file || 'index.html'});
   });
 const locales = ['ja-JP','ko-KR','zh-CN','es-ES','fr-FR','it-IT'];
@@ -306,6 +306,9 @@ function practice(){
 
 function fallbacks(){
   const s=load(new Map(),false);
+  s.click('open',0);s.click('pause');
+  assert.match(s.app.innerHTML,/Start lesson/);
+  assert.equal(s.profile.seen.length,0);
   s.click('open',0); s.click('say','0.0');
   assert.ok(s.toast.textContent);
   while(!s.active.questions) s.click('forward');

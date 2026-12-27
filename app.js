@@ -57,6 +57,10 @@ function setCourse(code){
   data.lang=code;
   course=courses[code];
   profile=data.profiles[code]??={level:0,done:{},seen:[],runs:{},current:{},missed:[],attempts:0,hits:0};
+  // An open first card is still a fresh lesson until the learner advances it.
+  for(const [key,run] of Object.entries(profile.runs)){
+    if(run.pos===0 && run.farthest===undefined && !run.questions) delete profile.runs[key];
+  }
   lessons=course.levels.flat();
   cards={};
   lessons.forEach((lesson,n)=>{
@@ -318,6 +322,7 @@ function startReview(pool=profile.seen,mode='mixed',count=5){
   begin('review',{questions:questions(shuffle(pool).slice(0,count),mode)});
 }
 function leave(){
+  if(active.pos===0 && active.farthest===undefined && !active.questions) delete profile.runs[active.key];
   active=null;page=origin==='notebook'?'practice':origin;save();render(true);
 }
 function study(){
@@ -334,8 +339,50 @@ function study(){
     ${result?summary():quiz?question(quiz[index]):studyCard(lesson,lesson.ids[pos])}
     </main></div>`;
 }
+// A new learner can repeat these sounds even before they learn to read a
+// pronunciation guide. The tips follow the order of the first lesson.
+const firstSounds={
+  ja:[
+    'Open your mouth and say a short “ah,” as in “father.” Give あ one even beat.',
+    'Say “ee” as in “see,” with your lips slightly spread. Keep い as short as あ.',
+    'Start with “oo” as in “food,” then relax your lips so they barely round. That is う.',
+    'Say a short “eh,” close to the vowel in “bed.” Hold your jaw still as you say え.',
+    'Round your lips for a short, steady “oh.” Now repeat あ い う え お, one beat each.'
+  ],
+  ko:[
+    'Open your mouth for “ah.” A silent ㅇ holds the first spot in the syllable 아.',
+    'For 어, start with the vowel in “sun” and relax your lips. The short stroke points left.',
+    'Round your lips for a steady “oh” in 오. The short stroke points up.',
+    'Say “oo” as in “food” with rounded lips. The short stroke in 우 points down.',
+    'Start with “oo,” then gently spread your lips while keeping your tongue still. Listen to 으 again.',
+    'Say “ee” as in “see.” Read 아 어 오 우 으 이 aloud. Each block starts with a silent ㅇ.'
+  ],
+  zh:[
+    'The line over ā shows the pitch. Say “ma” on one high, steady note and trace a flat line with your hand.',
+    'Start in the middle of your range and slide upward, like an English “huh?” The rising mark is á.',
+    'Let your voice sink low, then rise a little. Trace the dip in ǎ while saying “ma” on its own.',
+    'Start high and drop your voice sharply, like giving a firm command. The mark over à falls too.',
+    'A neutral tone is light and brief. Try 好吗 (hǎo ma), meaning “Is that OK?” Give the last syllable less weight.'
+  ],
+  fr:[
+    'Open your mouth for a short, clear “ah.” The symbols between slashes show how to say each sound.',
+    'To say the letter name “euh,” relax your jaw and gently round your lips. E can sound different inside words.',
+    'Say “ee” as in “see.” The letter I makes this sound in the French word ici, meaning “here.”',
+    'Round your lips and hold one steady “oh” sound. Avoid sliding into a second vowel.',
+    'Start with “ee” as in “see.” Keep your tongue still as you round your lips. That is the French u.',
+    'The letter name i grec has two parts. Say “ee,” then “grek” with the French r.'
+  ]
+};
+const latinVowels=[
+  'Open your mouth and say a short “ah,” as in “father.” The symbols between slashes show how each sound is pronounced.',
+  'Say a steady “eh,” with the tongue a little higher than in “bed.” Keep the sound short.',
+  'Say “ee” as in “see” with slightly spread lips. Keep your tongue high.',
+  'Round your lips and say a short “oh.” Keep your lips still so the sound stays steady.',
+  'Say “oo” as in “food” with rounded lips. Now read A E I O U without sliding between sounds.'
+];
 function studyCard(lesson,id){
   const [word,meaning,guide]=cards[id].item;
+  const tip=active.key===0?(firstSounds[data.lang]||latinVowels)[active.pos]:lesson.tip;
   const last=active.pos===lesson.items.length-1;
   return `<section class="panel flash enter">
     <div class="label">Listen &amp; repeat</div>
@@ -344,7 +391,7 @@ function studyCard(lesson,id){
     <h2>${esc(meaning)}</h2>
     <div class="sounds">${soundButton(id)} ${soundButton(id,true)}</div>
   </section>
-  <p class="tip">${icon('hint',21)}<span>${esc(lesson.tip)}</span></p>
+  <p class="tip">${icon('hint',21)}<span>${esc(tip||lesson.tip)}</span></p>
   <div class="between">
     <button class="flat" data-do="previous" ${active.pos?'':'disabled'}>${icon('back',17)} Back</button>
     <button class="primary" data-do="forward">${last?'Start quiz':'Next card'} ${icon('arrow')}</button>
@@ -476,7 +523,7 @@ function action(name,id,btn){
     case 'open':return begin(+id,{pos:0});
     case 'say':return speak(id,btn.dataset.slow==='1');
     case 'pause':{
-      const paused=!active.result;
+      const paused=!active.result && (active.farthest!==undefined || active.questions);
       leave(); if(paused) notify(storageWarning?'Paused for this visit.':'Progress saved. Come back anytime.');
       return;
     }
